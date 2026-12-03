@@ -1,11 +1,38 @@
 #![allow(clippy::disallowed_methods, reason = "build scripts are exempt")]
 
+use std::{env, process};
+
+/// Builds that target macOS or iOS embed the Metal shaders.
+///
+/// By default they are compiled into a metallib with Xcode's `metal` tool, which
+/// only runs on macOS. With the `runtime_shaders` feature the shader source is
+/// stitched together with the generated header and compiled when the app starts,
+/// which works on any host (e.g. when cross-compiling from Linux).
 fn main() {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    println!("cargo:rerun-if-changed=build.rs");
+
+    // Build scripts run on the host, so the target must come from Cargo's
+    // environment rather than `cfg!`.
+    let target_os =
+        env::var("CARGO_CFG_TARGET_OS").expect("Cargo sets CARGO_CFG_TARGET_OS for build scripts");
+    if target_os != "macos" && target_os != "ios" {
+        return;
+    }
+
+    // Here `cfg!` describes the host, which needs Xcode unless the shaders are
+    // compiled at runtime.
+    if cfg!(not(feature = "runtime_shaders")) && !cfg!(target_os = "macos") {
+        println!(
+            "cargo::error=Compiling Metal shaders for {target_os} needs Xcode's `metal` tool, \
+             which only runs on macOS. To build on another host, enable the `runtime_shaders` \
+             feature, which compiles the shaders when the app starts."
+        );
+        process::exit(1);
+    }
+
     apple_build::run();
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod apple_build {
     #[cfg(not(feature = "runtime_shaders"))]
     use std::ffi::OsString;

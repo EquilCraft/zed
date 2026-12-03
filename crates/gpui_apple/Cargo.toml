@@ -75,7 +75,10 @@ pathfinder_geometry = { workspace = true, optional = true }
 smallvec.workspace = true
 thiserror.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies]
+# Not gated on the target: build scripts run on the host, and Cargo matches a
+# target table of build-dependencies against the host, so a target gate here
+# would leave out cbindgen when cross-compiling to macOS or iOS.
+[build-dependencies]
 cbindgen.workspace = true
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
